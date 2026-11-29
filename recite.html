@@ -701,24 +701,25 @@ function sessionEnd(){
   sessionStuck=[];sessionNew=0}
 /* 播放提供的原声片段（逐词/逐句） */
 function remMedia(p){return String(p).replace(/^media\//,'')}
-function altBases(){ // 相对路径失败后的备用音频基址（外网用 Tailscale 访问家里服务器）
-  try{const v=localStorage.getItem('audioBases');return v?JSON.parse(v):['https://bili-audio.pages.dev/','http://192.168.31.57:8899/media/','http://100.99.67.96:8899/media/']}
-  catch(e){return ['https://bili-audio.pages.dev/','http://192.168.31.57:8899/media/','http://100.99.67.96:8899/media/']}}
-let baseCache=null;
-function playSrcWithFallback(path,onReady){ // 依次尝试基址，找到能加载的为止（结果缓存）
+function altBases(){ // 相对路径失败后的备用音频基址（外网用 GitHub raw 访问音频仓库）
+  try{const v=localStorage.getItem('audioBases');return v?JSON.parse(v):['https://raw.githubusercontent.com/qwedc-1357/beisong-audio/main/','http://192.168.31.57:8899/media/','http://100.99.67.96:8899/media/']}
+  catch(e){return ['https://raw.githubusercontent.com/qwedc-1357/beisong-audio/main/','http://192.168.31.57:8899/media/','http://100.99.67.96:8899/media/']}}
+let baseCache={};
+function playSrcWithFallback(path,onReady){ // 依次尝试基址，找到能加载的为止（按音频类型分别缓存：clips 在站点，bili 在 raw 仓库）
+  const cat=path.indexOf('media/bili/')===0?'bili':'other';
   const start=()=>{
-    const url=baseCache+remMedia(path);onReady(url)};
-  if(baseCache!=null){start();return}
+    const url=baseCache[cat]+remMedia(path);onReady(url)};
+  if(baseCache[cat]!=null){start();return}
   const cands=[mediaBase()].concat(altBases());
   let i=0;
   const tryNext=()=>{
-    if(i>=cands.length){baseCache=cands[0];onReady(null);return}
+    if(i>=cands.length){baseCache[cat]=cands[0];onReady(null);return}
     const url=cands[i]+remMedia(path);i++;
     const probe=new Audio();
     probe.preload='metadata';
     probe.onerror=()=>{tryNext()};
     const to=setTimeout(()=>{probe.onerror=probe.onloadedmetadata=null;tryNext()},6000);
-    probe.onloadedmetadata=()=>{clearTimeout(to);baseCache=cands[i-1];onReady(url)};
+    probe.onloadedmetadata=()=>{clearTimeout(to);baseCache[cat]=cands[i-1];onReady(url)};
     probe.src=url};
   tryNext()}
 function playClip(clip,onEnd){
